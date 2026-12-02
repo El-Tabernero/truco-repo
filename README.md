@@ -2,8 +2,6 @@
 
 Prototipo de truco argentino 1v1 contra un bot, hecho en un solo archivo HTML. Corre entero en el navegador, sin servidor.
 
-**En vivo:** https://truco.hulepro.com
-
 ## Qué tiene
 
 - Reglas sin flor: envido, real envido y falta envido; truco, retruco y vale cuatro; "el envido está primero"; pardas; irse al mazo.
@@ -28,4 +26,4 @@ Abrí `index.html` en el navegador. No necesita instalar nada.
 
 ## Publicarlo
 
-Es un sitio estático: alcanza con subir `index.html` a la carpeta del subdominio (`public_html/truco` en Hostinger).
+Es un sitio estático: alcanza con subir `index.html` a cualquier hosting.
