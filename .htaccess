@@ -1,0 +1,6 @@
+# Bloquea el acceso directo a la configuración, la librería y los datos locales.
+<FilesMatch "^(config\.php|config\.sample\.php|\.gitignore)$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 ^/(lib|data|docs|tests)(/|$)
+DirectoryIndex index.html

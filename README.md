@@ -1,6 +1,6 @@
 # Truco Online
 
-Prototipo de truco argentino 1v1 contra un bot, hecho en un solo archivo HTML. Corre entero en el navegador, sin servidor.
+Truco argentino 1v1: contra un bot (todo en el navegador) u **online contra un amigo** con salas por link. El modo online corre en un hosting compartido común: PHP 8 + MySQL, sin WebSockets.
 
 ## Qué tiene
 
@@ -11,19 +11,34 @@ Prototipo de truco argentino 1v1 contra un bot, hecho en un solo archivo HTML. C
 - Animaciones de reparto, selección, cartas que vuelan a la mesa y puntaje con fósforos.
 - Tres reversos de mazo (Clásico, Pampa y Noche) como prueba de las skins.
 
+## Cómo funciona el online
+
+- Un jugador crea una sala y comparte el link (`?sala=CODIGO`). El otro entra con un apodo.
+- El servidor reparte y guarda las cartas: cada jugador recibe solo su mano, así que no se puede hacer trampa mirando el código.
+- Cada cliente consulta el estado una vez por segundo (*polling*). Para un juego por turnos alcanza y funciona en hosting compartido.
+- Si alguien recarga o se le corta, vuelve al mismo link y sigue la partida.
+- La mano siguiente arranca cuando los dos tocan "Siguiente mano" o pasan 12 segundos.
+
 ## Estructura
 
 | Archivo | Qué es |
 |---|---|
-| `index.html` | El juego completo. Las imágenes van embebidas, así que se publica solo este archivo. |
+| `index.html` | El juego: interfaz, modo contra el bot y cliente online. Las imágenes van embebidas. |
+| `api.php` | API de salas: crear, unirse, estado y jugadas. Crea su tabla sola la primera vez. |
+| `lib/truco.php` | Motor de reglas en el servidor (mismas reglas que el modo bot). |
+| `config.sample.php` | Plantilla de configuración de la base de datos. |
+| `tests/rules_test.php` | Tests del motor: casos fijos y miles de partidas al azar (`php tests/rules_test.php`). |
 | `assets/fondo-mesa.webp` | Fondo de la mesa (fuente de la imagen embebida). |
 | `assets/marcador.webp` | Placa del marcador (fuente de la imagen embebida). |
 | `docs/game-brief.md` | Brief de una página del proyecto: MVP, alcance y orden de construcción. |
 
-## Probarlo
+## Probarlo en tu compu
 
-Abrí `index.html` en el navegador. No necesita instalar nada.
+- Solo contra el bot: abrí `index.html` en el navegador.
+- Online: copiá `config.sample.php` como `config.php` con la línea de SQLite, corré `php -S localhost:8000` en esta carpeta y abrí `http://localhost:8000` en dos navegadores.
 
 ## Publicarlo
 
-Es un sitio estático: alcanza con subir `index.html` a cualquier hosting.
+1. Subí todos los archivos a la carpeta del subdominio (o clonalos con Git desde el hosting).
+2. Creá una base MySQL y copiá `config.sample.php` como `config.php` con sus datos. `config.php` no se sube a GitHub.
+3. Listo: la tabla `truco_rooms` se crea sola en la primera partida.
