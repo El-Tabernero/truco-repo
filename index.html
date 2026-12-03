@@ -205,6 +205,41 @@ summary{cursor:pointer;font-weight:800;padding:4px 0}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;z-index:30;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:.95}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- responsive: todo entra en la pantalla del celular ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:root{--cw:min(22vw,92px,11.6svh);--tw:min(14vw,60px,7.4svh)}
+.wrap{min-height:100svh;margin:0 auto;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+@media (max-width:600px){.wrap{border-radius:0;box-shadow:inset 0 0 40px rgba(0,0,0,.45)}}
+@media (min-width:601px){.wrap{margin:10px auto;min-height:calc(100svh - 20px)}}
+@media (display-mode:standalone){body{padding-top:0}}
+.score{width:min(100%,calc(9.6svh * 3.29));align-self:center;max-height:none}
+.side{padding:4% 6% 4% 9%}
+.side+.side{padding:4% 9% 4% 6%}
+.side .num{font-size:clamp(22px,5.2svh,40px)}
+.side .who{font-size:clamp(10px,1.7svh,13px)}
+.tally{height:clamp(14px,2.6svh,22px)}
+.tag{font-size:11px;margin-top:-2px}
+.zone{min-height:calc(var(--cw)*1.5 + 12px)}
+.zone.bot{min-height:calc(var(--cw)*.78)}
+.zone.bot .back{width:calc(var(--cw)*.52)}
+.table{padding:6px 8px;gap:3px}
+.chips{min-height:20px}
+.chip{font-size:11px;padding:2px 9px}
+.status{margin:2px 0 0;font-size:clamp(13px,2.1svh,15px);min-height:18px}
+.actions{min-height:0;gap:6px}
+.act{padding:8px 11px;font-size:clamp(13px,2svh,15px);border-radius:11px}
+.hint{margin-top:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.hint .myenv{opacity:.75;color:#fff}
+.cardbtn.sel{transform:translateY(-18px) rotate(0) scale(1.06)!important}
+.tools{margin-top:auto}
+.mic{padding:6px 12px;font-size:13px}
+details{padding:4px 12px;font-size:12px}
+#bub0{top:auto;bottom:calc(100% + 4px)}
+#bub0::after{bottom:-9px}
+.box{max-height:calc(100svh - 32px);overflow:auto;padding:18px 16px}
+.box h1{font-size:clamp(32px,6svh,44px)}
+@media (max-height:700px){.box p{margin:4px 0}.opts{margin:6px 0}.opt{padding:8px 12px}.go{padding:11px 24px;font-size:17px}}
 </style>
 </head>
 <body class="skin-clasico">
@@ -225,10 +260,9 @@ summary{cursor:pointer;font-weight:800;padding:4px 0}
   </div>
 
   <div class="status" id="status"></div>
-  <div class="zone" id="myZone"><div class="hand" id="myHand"></div><div class="bubble disp" id="bub0"></div></div>
-  <div class="hint" id="hint"></div>
-  <div class="myenv" id="myenv"></div>
   <div class="actions" id="actions"></div>
+  <div class="zone" id="myZone"><div class="hand" id="myHand"></div><div class="bubble disp" id="bub0"></div></div>
+  <div class="hint"><span id="hint"></span> <span class="myenv" id="myenv"></span></div>
   <div class="tools">
     <button class="mic" id="mic" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span id="micTxt">Cantar por voz</span></button>
   </div>
