@@ -40,5 +40,5 @@ Truco argentino 1v1: contra un bot (todo en el navegador) u **online contra un a
 ## Publicarlo
 
 1. Subí todos los archivos a la carpeta del subdominio (o clonalos con Git desde el hosting).
-2. Creá una base MySQL y copiá `config.sample.php` como `config.php` con sus datos. `config.php` no se sube a GitHub.
-3. Listo: la tabla `truco_rooms` se crea sola en la primera partida.
+2. Listo. Sin configuración usa una base SQLite que se crea sola en `data/` (bloqueada al público).
+3. Para más jugadores al mismo tiempo, pasá a MySQL: creá la base y copiá `config.sample.php` como `config.php` con sus datos. `config.php` no se sube a GitHub.

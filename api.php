@@ -13,9 +13,16 @@ require __DIR__ . '/lib/truco.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+// Sin config.php usa una base SQLite propia en data/ (bloqueada por .htaccess). Con config.php se puede usar MySQL.
 $cfgFile = __DIR__ . '/config.php';
-if (!is_file($cfgFile)) { http_response_code(500); echo json_encode(['error' => 'Falta config.php en el servidor']); exit; }
-$CFG = require $cfgFile;
+if (is_file($cfgFile)) {
+    $CFG = require $cfgFile;
+} else {
+    $dataDir = __DIR__ . '/data';
+    if (!is_dir($dataDir)) @mkdir($dataDir, 0750, true);
+    if (!is_file($dataDir . '/.htaccess')) @file_put_contents($dataDir . '/.htaccess', "Require all denied\n");
+    $CFG = ['dsn' => 'sqlite:' . $dataDir . '/truco.sqlite'];
+}
 
 const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const STALE_SECONDS = 25; // sin consultas por este tiempo = rival desconectado
@@ -30,6 +37,7 @@ function db(): PDO {
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
     $isMysql = str_starts_with($CFG['dsn'], 'mysql');
+    if (!$isMysql) { $pdo->exec('PRAGMA journal_mode=WAL'); $pdo->exec('PRAGMA busy_timeout=4000'); }
     $pdo->exec($isMysql
         ? "CREATE TABLE IF NOT EXISTS truco_rooms (
              code VARCHAR(8) PRIMARY KEY, state MEDIUMTEXT NOT NULL, version INT NOT NULL DEFAULT 0,
@@ -142,14 +150,20 @@ try {
     $tok = (string)($in['token'] ?? $_GET['token'] ?? '');
 
     if ($a === 'state') {
-        begin();
-        $r = load_room($code, true);
-        if (!$r) { rollback(); fail('Esa sala no existe', 404); }
+        $r = load_room($code, false);
+        if (!$r) fail('Esa sala no existe', 404);
         $seat = seat_of($r, $tok);
-        $r['seen' . $seat] = time();
         $G = json_decode($r['state'], true);
-        if (t_maybe_next($G)) { $r['state'] = json_encode($G, JSON_UNESCAPED_UNICODE); $r['version']++; }
-        save_room($r); commit();
+        $needNext = isset($G['S']) && $G['S']['over'] && !$G['over'];
+        $needSeen = time() - (int)$r['seen' . $seat] >= 5;
+        if ($needNext || $needSeen) {
+            begin();
+            $r = load_room($code, true);
+            $r['seen' . $seat] = time();
+            $G = json_decode($r['state'], true);
+            if (t_maybe_next($G)) { $r['state'] = json_encode($G, JSON_UNESCAPED_UNICODE); $r['version']++; }
+            save_room($r); commit();
+        }
         $since = (int)($_GET['since'] ?? 0);
         $v = view_for($r, $seat);
         if ($since === (int)$r['version']) out(['same' => true, 'version' => $v['version'], 'oppOnline' => $v['oppOnline']]);
