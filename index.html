@@ -419,7 +419,10 @@ window.TrucoRules={rank,envidoPoints,envNext,envRejected,envAccepted,handWinner}
 let G={target:15,scores:[0,0],mano:HUMAN,over:false,winner:null};
 let S=null,botTimer=null,logItems=[];
 
+function track(e){try{if(location.protocol!=='file:')navigator.sendBeacon?navigator.sendBeacon(API+'?a=track&e='+encodeURIComponent(e)):fetch(API+'?a=track&e='+encodeURIComponent(e),{keepalive:true})}catch(_){}}
+function skinMetric(){return 'skin:'+(pickSkin.startsWith('u:')?pickSkin.slice(2):pickSkin)}
 function newGame(target){
+  track('bot_start');track(skinMetric());
   G={target,scores:[0,0],mano:rnd(2)===0?BOT:HUMAN,over:false,winner:null};
   lastScores=[null,null];lastTrucoLevel=1;
   logItems=[];newHand();
@@ -751,6 +754,7 @@ function showHandSummary(){
   $('#nextBtn').onclick=ON?()=>{sendP({type:'next'})}:newHand;
 }
 function showGameOver(){
+  if(!ON)track('bot_end');
   render();
   setTimeout(()=>{
     const won=G.winner===HUMAN;
@@ -893,7 +897,7 @@ $('#mic').onclick=()=>{
   rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)heard(e.results[i][0].transcript)};
   rec.onend=()=>{if(listening){try{rec.start()}catch(_){}}};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){listening=false;updMic();toast('No hay permiso para usar el micrófono.')}};
-  listening=true;try{rec.start()}catch(_){}updMic();
+  listening=true;try{rec.start()}catch(_){}updMic();track('voice_on');
 };
 
 /* ---------- online ---------- */
@@ -993,7 +997,7 @@ function getTok(r){try{return localStorage.getItem(tokKey(r))||''}catch(_){retur
 function forgetTok(r){try{localStorage.removeItem(tokKey(r))}catch(_){}}
 function nick(){const n=($('#nick').value||'').trim().slice(0,16);try{localStorage.setItem('truco-nick',n)}catch(_){}return n||'Jugador'}
 function startOnline(j){
-  clearTimeout(botTimer);
+  clearTimeout(botTimer);track(skinMetric());
   saveTok(j.room,j.token);
   try{history.replaceState(null,'','?sala='+j.room)}catch(_){}
   ON={room:j.room,token:j.token,version:0,seq:0,handNo:0,first:true,oppOnline:true};
@@ -1072,8 +1076,9 @@ let installEv=null;
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(!standalone)$('#installBtn').hidden=false});
 $('#installBtn').onclick=async()=>{if(!installEv)return;installEv.prompt();try{await installEv.userChoice}catch(_){}installEv=null;$('#installBtn').hidden=true};
-window.addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;toast('¡Listo! Ya tenés Truco en tu pantalla de inicio')});
+window.addEventListener('appinstalled',()=>{track('install');$('#installBtn').hidden=true;toast('¡Listo! Ya tenés Truco en tu pantalla de inicio')});
 if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent))$('#iosHint').hidden=false;
+try{if(!sessionStorage.getItem('truco-visit')){sessionStorage.setItem('truco-visit','1');track('visit')}}catch(_){}
 (function boot(){
   const code=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   setupStart(code||null);

@@ -13,47 +13,13 @@ require __DIR__ . '/lib/truco.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-// Sin config.php usa una base SQLite propia en data/ (bloqueada por .htaccess). Con config.php se puede usar MySQL.
-$cfgFile = __DIR__ . '/config.php';
-if (is_file($cfgFile)) {
-    $CFG = require $cfgFile;
-} else {
-    $dataDir = __DIR__ . '/data';
-    if (!is_dir($dataDir)) @mkdir($dataDir, 0750, true);
-    if (!is_file($dataDir . '/.htaccess')) @file_put_contents($dataDir . '/.htaccess', "Require all denied\n");
-    $CFG = ['dsn' => 'sqlite:' . $dataDir . '/truco.sqlite'];
-}
+require __DIR__ . '/lib/db.php';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const STALE_SECONDS = 25; // sin consultas por este tiempo = rival desconectado
 
 function out(array $data, int $code = 200): void { http_response_code($code); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
 function fail(string $msg, int $code = 400): void { out(['error' => $msg], $code); }
-
-function db(): PDO {
-    static $pdo = null; global $CFG;
-    if ($pdo) return $pdo;
-    $pdo = new PDO($CFG['dsn'], $CFG['user'] ?? null, $CFG['pass'] ?? null, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
-    $isMysql = str_starts_with($CFG['dsn'], 'mysql');
-    if (!$isMysql) { $pdo->exec('PRAGMA journal_mode=WAL'); $pdo->exec('PRAGMA busy_timeout=4000'); }
-    $pdo->exec($isMysql
-        ? "CREATE TABLE IF NOT EXISTS truco_rooms (
-             code VARCHAR(8) PRIMARY KEY, state MEDIUMTEXT NOT NULL, version INT NOT NULL DEFAULT 0,
-             tok0 CHAR(32) NOT NULL, tok1 CHAR(32) NULL, name0 VARCHAR(24) NOT NULL, name1 VARCHAR(24) NULL,
-             seen0 INT NOT NULL DEFAULT 0, seen1 INT NOT NULL DEFAULT 0, updated INT NOT NULL, INDEX(updated)
-           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-        : "CREATE TABLE IF NOT EXISTS truco_rooms (
-             code TEXT PRIMARY KEY, state TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0,
-             tok0 TEXT NOT NULL, tok1 TEXT NULL, name0 TEXT NOT NULL, name1 TEXT NULL,
-             seen0 INTEGER NOT NULL DEFAULT 0, seen1 INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL)");
-    return $pdo;
-}
-function is_mysql(): bool { global $CFG; return str_starts_with($CFG['dsn'], 'mysql'); }
-function begin(): void { is_mysql() ? db()->beginTransaction() : db()->exec('BEGIN IMMEDIATE'); }
-function commit(): void { is_mysql() ? db()->commit() : db()->exec('COMMIT'); }
-function rollback(): void { try { is_mysql() ? db()->rollBack() : db()->exec('ROLLBACK'); } catch (Throwable $e) {} }
 
 function load_room(string $code, bool $lock): ?array {
     $st = db()->prepare('SELECT * FROM truco_rooms WHERE code = ?' . ($lock && is_mysql() ? ' FOR UPDATE' : ''));
@@ -111,6 +77,12 @@ try {
         header('Cache-Control: ' . ($preview ? 'no-store' : 'public, max-age=60'));
         out(['skins' => skins_public($preview)]);
     }
+    if ($a === 'track') {
+        // contador anónimo de eventos del juego (sin datos personales)
+        $e = (string)($_GET['e'] ?? '');
+        if (preg_match('/^(visit|bot_start|bot_end|install|voice_on|skin:[a-z0-9-]{1,40})$/', $e)) stat_inc($e);
+        http_response_code(204); exit;
+    }
     if ($a === 'create') {
         $target = (int)($in['target'] ?? 15) === 30 ? 30 : 15;
         $name = clean_name($in['name'] ?? '');
@@ -120,8 +92,9 @@ try {
         for ($try = 0; $try < 5; $try++) {
             $code = new_code();
             try {
-                db()->prepare('INSERT INTO truco_rooms (code, state, version, tok0, name0, seen0, updated) VALUES (?,?,?,?,?,?,?)')
-                    ->execute([$code, json_encode($G, JSON_UNESCAPED_UNICODE), 1, $tok, $name, time(), time()]);
+                db()->prepare('INSERT INTO truco_rooms (code, state, version, tok0, name0, seen0, updated, created) VALUES (?,?,?,?,?,?,?,?)')
+                    ->execute([$code, json_encode($G, JSON_UNESCAPED_UNICODE), 1, $tok, $name, time(), time(), time()]);
+                stat_inc('room_created');
                 $r = load_room($code, false);
                 out(['room' => $code, 'token' => $tok, 'view' => view_for($r, 0)]);
             } catch (PDOException $e) { /* código repetido: probar otro */ }
@@ -151,6 +124,7 @@ try {
         $r['state'] = json_encode($G, JSON_UNESCAPED_UNICODE);
         $r['version']++;
         save_room($r); commit();
+        stat_inc('room_joined');
         out(['room' => $code, 'token' => $r['tok1'], 'view' => view_for($r, 1)]);
     }
 
@@ -184,12 +158,14 @@ try {
         $seat = seat_of($r, $tok);
         $G = json_decode($r['state'], true);
         if (!isset($G['S'])) { rollback(); fail('Todavía no llegó tu rival'); }
+        $wasOver = $G['over'];
         try { t_apply($G, $seat, (array)($in['action'] ?? [])); }
         catch (TrucoError $e) { rollback(); out(['error' => $e->getMessage(), 'view' => view_for($r, $seat)], 409); }
         $r['state'] = json_encode($G, JSON_UNESCAPED_UNICODE);
         $r['version']++;
         $r['seen' . $seat] = time();
         save_room($r); commit();
+        if (!$wasOver && $G['over']) stat_inc('online_end');
         out(['view' => view_for($r, $seat)]);
     }
 
