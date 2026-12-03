@@ -240,6 +240,13 @@ details{padding:4px 12px;font-size:12px}
 .box{max-height:calc(100svh - 32px);overflow:auto;padding:18px 16px}
 .box h1{font-size:clamp(32px,6svh,44px)}
 @media (max-height:700px){.box p{margin:4px 0}.opts{margin:6px 0}.opt{padding:8px 12px}.go{padding:11px 24px;font-size:17px}}
+
+/* ---------- mazos personalizados ---------- */
+body.skin-custom .back{background:var(--back-img) center/cover no-repeat,#333;border-color:rgba(255,255,255,.85)}
+body.skin-custom .back::after{display:none}
+.card.face{overflow:hidden;background:#fff}
+.card.face img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.skinprev.img{background-size:cover;background-position:center;border-color:#e3b75a}
 </style>
 </head>
 <body class="skin-clasico">
@@ -328,7 +335,8 @@ const NUMS=[1,2,3,4,5,6,7,10,11,12];
 const FIG={10:'Sota',11:'Caballo',12:'Rey'};
 const HUMAN=0,BOT=1;
 let NAMES=['Vos','El bot'];
-let ON=null; // sesión online: {room,token,version,seq,handNo,timer,busy,oppOnline}
+let ON=null;
+let CUSTOM=[],FACES=null; // mazos subidos desde el panel // sesión online: {room,token,version,seq,handNo,timer,busy,oppOnline}
 const riv=()=>ON?NAMES[1]:'el bot',Riv=()=>ON?NAMES[1]:'El bot';
 const TRUCO_NAMES={2:'Truco',3:'Retruco',4:'Vale cuatro'};
 const ENV_NAMES={E:'Envido',R:'Real envido',F:'Falta envido'};
@@ -611,6 +619,8 @@ function suitSVG(s){
   return '<svg viewBox="0 0 40 40"><path d="M16 38 Q14 20 15.5 7 Q17 2 21 2 Q26 3 25.5 9 Q24 22 24 38 Z" fill="'+col+'" stroke="#1d4f25" stroke-width="1.5"/><ellipse cx="18.5" cy="12" rx="2" ry="1.4" fill="#a7d8a0"/><ellipse cx="22.5" cy="20" rx="2" ry="1.4" fill="#a7d8a0"/><ellipse cx="18.5" cy="28" rx="2" ry="1.4" fill="#a7d8a0"/></svg>';
 }
 function cardHTML(c){
+  const img=FACES&&FACES[c.n+'-'+c.s];
+  if(img)return '<div class="card face" aria-label="'+c.n+' de '+c.s+'"><img src="'+esc(img)+'" alt="" draggable="false"></div>';
   const big=c.n===1||(c.n===7&&(c.s==='espada'||c.s==='oro'));
   return '<div class="card'+(big?' big':'')+'" style="--sc:var(--'+c.s+')" aria-label="'+c.n+' de '+c.s+'"><span class="c tl">'+c.n+'</span>'+suitSVG(c.s)+'<span class="c br">'+c.n+'</span>'+(FIG[c.n]?'<span class="fig">'+FIG[c.n]+'</span>':'')+'</div>';
 }
@@ -989,8 +999,31 @@ function setupStart(code){
 let pickT=15,pickSkin='clasico';
 try{const s=localStorage.getItem('truco-skin');if(s)pickSkin=s}catch(_){}
 function selOpts(box,attr,val){box.querySelectorAll('.opt').forEach(b=>b.classList.toggle('sel',b.dataset[attr]===String(val)))}
-function applySkin(){document.body.className='skin-'+pickSkin;selOpts($('#skinOpts'),'s',pickSkin)}
-applySkin();
+function applySkin(){
+  const u=pickSkin.startsWith('u:')?CUSTOM.find(k=>'u:'+k.id===pickSkin):null;
+  if(pickSkin.startsWith('u:')&&!u&&CUSTOM.length)pickSkin='clasico';
+  if(u){document.body.className='skin-custom';document.documentElement.style.setProperty('--back-img','url("'+u.back+'")');FACES=Object.keys(u.faces).length?u.faces:null}
+  else{document.body.className='skin-'+(pickSkin.startsWith('u:')?'clasico':pickSkin);FACES=null}
+  selOpts($('#skinOpts'),'s',pickSkin);
+  if(S)render();
+}
+async function loadSkins(){
+  if(location.protocol==='file:')return;
+  try{
+    const j=await (await fetch(API+'?a=skins')).json();
+    CUSTOM=j.skins||[];
+    const box=$('#skinOpts');
+    box.querySelectorAll('.opt.custom').forEach(b=>b.remove());
+    for(const k of CUSTOM){
+      const b=document.createElement('button');b.type='button';b.className='opt custom';b.dataset.s='u:'+k.id;
+      b.innerHTML='<span class="skinprev img" style="background-image:url(&quot;'+esc(k.back)+'&quot;)"></span>'+esc(k.name);
+      box.appendChild(b);
+      for(const f of [k.back,...Object.values(k.faces)]){const im=new Image();im.src=f}
+    }
+    applySkin();
+  }catch(_){}
+}
+applySkin();loadSkins();
 $('#targetOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;pickT=+b.dataset.t;selOpts($('#targetOpts'),'t',pickT)};
 $('#skinOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;pickSkin=b.dataset.s;try{localStorage.setItem('truco-skin',pickSkin)}catch(_){}applySkin()};
 $('#goBtn').onclick=()=>{leaveOnline();$('#start').hidden=true;newGame(pickT)};

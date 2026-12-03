@@ -104,6 +104,11 @@ $a = $_GET['a'] ?? '';
 $in = json_decode(file_get_contents('php://input') ?: '[]', true) ?: [];
 
 try {
+    if ($a === 'skins') {
+        require_once __DIR__ . '/lib/skins.php';
+        header('Cache-Control: public, max-age=60');
+        out(['skins' => skins_public()]);
+    }
     if ($a === 'create') {
         $target = (int)($in['target'] ?? 15) === 30 ? 30 : 15;
         $name = clean_name($in['name'] ?? '');
