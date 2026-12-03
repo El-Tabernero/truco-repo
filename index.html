@@ -82,7 +82,7 @@ button{font:inherit;cursor:pointer}
 .table{position:relative;background:rgba(0,0,0,.18);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:6px;
   box-shadow:inset 0 2px 12px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.06)}
 .table.shake{animation:shake .42s}
-@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-6px) rotate(-.6deg)}40%{transform:translateX(6px) rotate(.6deg)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes shake{0%,100%{translate:0;rotate:0deg}20%{translate:-6px 0;rotate:-.6deg}40%{translate:6px 0;rotate:.6deg}60%{translate:-4px 0}80%{translate:3px 0}}
 .deck{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:calc(var(--tw)*.7);aspect-ratio:2/3}
 .deck .back{position:absolute;inset:0;width:100%}
 .deck .back:nth-child(2){transform:translate(2px,-2px)}
@@ -215,7 +215,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media (display-mode:standalone){body{padding-top:0}}
 .score{width:min(100%,calc(9.6svh * 3.29));align-self:center;max-height:none}
 .side{padding:4% 6% 4% 9%}
-.side+.side{padding:4% 9% 4% 6%}
+.side+.side{padding:4% 11% 4% 6%}
 .side .num{font-size:clamp(22px,5.2svh,40px)}
 .side .who{font-size:clamp(10px,1.7svh,13px)}
 .tally{height:clamp(14px,2.6svh,22px)}
@@ -247,6 +247,31 @@ body.skin-custom .back::after{display:none}
 .card.face{overflow:hidden;background:#fff}
 .card.face img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;-webkit-user-drag:none;user-select:none;pointer-events:none}
 .skinprev.img{background-size:cover;background-position:center;border-color:#e3b75a}
+
+/* ---------- 2.5D ---------- */
+:root{--edge:0 1px 0 #e9dfc6,0 2px 0 #dccfae,0 3px 0 #cdbf98,0 4px 0 #bfb08a;--edge-back:0 1px 0 rgba(0,0,0,.35),0 2px 0 rgba(0,0,0,.4),0 3px 0 rgba(0,0,0,.45)}
+.table{transform:perspective(1100px) rotateX(20deg);transform-origin:50% 85%;transform-style:preserve-3d;
+  box-shadow:inset 0 2px 14px rgba(0,0,0,.5),0 18px 30px -12px rgba(0,0,0,.55)}
+.table .slot{transform-style:preserve-3d}
+.table .slot .card{box-shadow:var(--edge),0 10px 14px -4px rgba(0,0,0,.55)}
+.table .slot.win .card{transform:translateZ(14px);box-shadow:var(--edge),0 18px 20px -6px rgba(0,0,0,.6)}
+.deck .back{box-shadow:var(--edge-back),0 6px 10px rgba(0,0,0,.4)}
+.deck .back:nth-child(2){transform:translate(2px,-3px)}
+.deck .back:nth-child(3){transform:translate(4px,-6px)}
+.zone.bot .hand{transform:perspective(800px) rotateX(28deg);transform-origin:50% 0}
+.zone.bot .back{box-shadow:var(--edge-back),0 8px 12px rgba(0,0,0,.45)}
+.hand{perspective:900px}
+.cardbtn{transform-style:preserve-3d}
+.cardbtn .card{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out,box-shadow .25s;
+  box-shadow:var(--edge),0 10px 16px -4px rgba(0,0,0,.5)}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;opacity:0;transition:opacity .25s;
+  background:radial-gradient(circle at var(--gx,30%) var(--gy,20%),rgba(255,255,255,.55),rgba(255,255,255,0) 55%);mix-blend-mode:soft-light}
+.cardbtn.tilt .card::before,.cardbtn.sel .card::before,.cardbtn.dragging .card::before{opacity:1}
+.cardbtn.sel .card{box-shadow:var(--edge),0 0 0 3px var(--gold),0 0 22px rgba(255,214,120,.85),0 24px 26px -6px rgba(0,0,0,.55)}
+.cardbtn.dragging .card{box-shadow:var(--edge),0 0 0 3px var(--gold),0 34px 34px -8px rgba(0,0,0,.55)}
+@keyframes glow{0%,100%{box-shadow:var(--edge),0 10px 16px -4px rgba(0,0,0,.5)}
+  50%{box-shadow:var(--edge),0 0 0 2px rgba(255,214,120,.75),0 0 16px rgba(255,214,120,.55),0 10px 16px -4px rgba(0,0,0,.5)}}
+@media (prefers-reduced-motion:reduce){.cardbtn .card{transform:none}}
 </style>
 </head>
 <body class="skin-clasico">
@@ -747,7 +772,7 @@ function dealAnim(){
     if(!el)return;
     const r=el.getBoundingClientRect(),end=getComputedStyle(el).transform;
     const dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
-    el.animate([{transform:'translate('+dx+'px,'+dy+'px) rotate(-30deg) scale(.45)',opacity:0},{opacity:1,offset:.25},{transform:end==='none'?'none':end}],
+    el.animate([{transform:'translate('+dx+'px,'+dy+'px) rotate(-30deg) rotateY(85deg) scale(.45)',opacity:0},{opacity:1,offset:.25},{transform:end==='none'?'none':end}],
       {duration:460,delay:k*95,easing:'cubic-bezier(.2,.8,.25,1)',fill:'backwards'});
   });
 }
@@ -801,7 +826,7 @@ hand.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x0,dy=e.clientY-drag.y0;
   if(!drag.moved&&Math.hypot(dx,dy)>8){drag.moved=true;drag.el.classList.add('dragging')}
-  if(drag.moved)drag.el.style.transform='translate('+dx+'px,'+Math.min(dy,24)+'px) rotate('+(dx/14).toFixed(1)+'deg) scale(1.08)';
+  if(drag.moved){const ry=Math.max(-28,Math.min(28,dx/5)),rx=Math.max(-25,Math.min(25,-dy/6));drag.el.style.transform='translate3d('+dx+'px,'+Math.min(dy,24)+'px,40px) rotate('+(dx/14).toFixed(1)+'deg) rotateY('+ry.toFixed(1)+'deg) rotateX('+rx.toFixed(1)+'deg) scale(1.08)'}
 });
 function endDrag(e,cancel){
   if(!drag||e.pointerId!==drag.id)return;
@@ -821,6 +846,18 @@ function updSel(){
   $('#hint').textContent=sel>=0?'Tocala otra vez o arrastrala hacia arriba para jugarla':'Tocá una carta para elegirla';
 }
 hand.addEventListener('pointerup',e=>endDrag(e,false));
+function tiltCard(e){
+  if(reduced)return;
+  const cb=e.target.closest&&e.target.closest('.cardbtn');
+  hand.querySelectorAll('.cardbtn.tilt').forEach(b=>{if(b!==cb){b.classList.remove('tilt');b.style.removeProperty('--rx');b.style.removeProperty('--ry')}});
+  if(!cb||cb.disabled||(drag&&drag.moved))return;
+  const r=cb.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+  cb.classList.add('tilt');
+  cb.style.setProperty('--ry',((px-.5)*22).toFixed(1)+'deg');cb.style.setProperty('--rx',((.5-py)*18).toFixed(1)+'deg');
+  cb.style.setProperty('--gx',(px*100).toFixed(0)+'%');cb.style.setProperty('--gy',(py*100).toFixed(0)+'%');
+}
+hand.addEventListener('pointermove',tiltCard);
+hand.addEventListener('pointerleave',()=>hand.querySelectorAll('.cardbtn.tilt').forEach(b=>{b.classList.remove('tilt');b.style.removeProperty('--rx');b.style.removeProperty('--ry')}));
 hand.addEventListener('pointercancel',e=>endDrag(e,true));
 document.addEventListener('click',e=>{
   const cb=e.target.closest('.cardbtn');if(cb){if(e.detail===0&&!cb.disabled)humanPlay(+cb.dataset.i);return}

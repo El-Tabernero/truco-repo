@@ -1,6 +1,6 @@
 // Service worker: la app abre rápido y sin conexión se puede jugar contra el bot.
 // La página se busca primero en la red (para recibir actualizaciones) y la API nunca se guarda en caché.
-const CACHE = 'truco-v3';
+const CACHE = 'truco-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -68,13 +68,15 @@ $action = $_POST['do'] ?? '';
 
 /* ---------- configuración inicial ---------- */
 if (!$A) {
-    if (!is_file(SETUP_FILE)) file_put_contents(SETUP_FILE, strtoupper(substr(bin2hex(random_bytes(5)), 0, 8)) . "\n", LOCK_EX);
+    if (!is_file(SETUP_FILE)) file_put_contents(SETUP_FILE, (string)random_int(10000000, 99999999) . "\n", LOCK_EX);
     $err = '';
     if ($action === 'setup') {
         check_csrf();
-        $code = strtoupper(trim((string)($_POST['code'] ?? '')));
+        // tolera espacios, minúsculas y la confusión entre O/0 e I/1
+        $norm = fn($x) => strtr(strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$x)), ['O' => '0', 'I' => '1', 'L' => '1']);
+        $code = $norm($_POST['code'] ?? '');
         $p1 = (string)($_POST['pass'] ?? ''); $p2 = (string)($_POST['pass2'] ?? '');
-        if (!hash_equals(trim((string)file_get_contents(SETUP_FILE)), $code)) { sleep(1); $err = 'El código no coincide.'; }
+        if (!hash_equals($norm(file_get_contents(SETUP_FILE)), $code)) { sleep(1); $err = 'El código no coincide. Revisá que sea el de data/setup-code.txt (el 0 es un cero).'; }
         elseif (mb_strlen($p1) < 10) $err = 'La contraseña tiene que tener al menos 10 caracteres.';
         elseif ($p1 !== $p2) $err = 'Las contraseñas no coinciden.';
         else {
