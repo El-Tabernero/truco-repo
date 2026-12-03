@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#123d25">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Truco">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2 L23.5 7 L23 27 L17 27 L16.5 7 Z' fill='%23dfe7f2' stroke='%232b5fa8' stroke-width='1.5'/%3E%3Crect x='10' y='27' width='20' height='3.5' fill='%232b5fa8'/%3E%3Crect x='18' y='30.5' width='4' height='6' fill='%232b5fa8'/%3E%3C/svg%3E">
 <title>Truco Online · prototipo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -174,6 +181,9 @@ summary{cursor:pointer;font-weight:800;padding:4px 0}
   box-shadow:0 5px 0 #0f3520,0 8px 16px rgba(0,0,0,.25);font-family:"Alfa Slab One","Rockwell","Georgia",serif}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #0f3520}
 [hidden]{display:none!important}
+.install{margin-top:12px}
+.iosHint{font-size:13px}
+@media (display-mode:standalone){body{padding-top:env(safe-area-inset-top)}}
 .modes{display:flex;flex-direction:column;align-items:center;gap:6px}
 .online{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;margin-top:6px;padding-top:10px;border-top:1px dashed #d8c9a3}
 .online .or{margin:0;font-weight:800}
@@ -249,6 +259,8 @@ summary{cursor:pointer;font-weight:800;padding:4px 0}
         <button class="go alt" id="joinBtn" type="button" hidden>Entrar a la sala</button>
       </div>
     </div>
+    <button class="btn2 install" id="installBtn" type="button" hidden>Instalar la app en tu celular</button>
+    <p class="iosHint" id="iosHint" hidden>Para instalarla en iPhone: tocá <b>Compartir</b> y después <b>Agregar a inicio</b>.</p>
     <details class="rules"><summary>Reglas de este prototipo</summary>
       <ul>
         <li>Orden: ancho de espadas, ancho de bastos, 7 de espadas, 7 de oros, los 3, los 2, anchos falsos, 12, 11, 10, 7 falsos, 6, 5, 4.</li>
@@ -950,6 +962,14 @@ $('#skinOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;pickSki
 $('#goBtn').onclick=()=>{leaveOnline();$('#start').hidden=true;newGame(pickT)};
 $('#createBtn').onclick=createRoom;
 try{$('#nick').value=localStorage.getItem('truco-nick')||''}catch(_){}
+/* ---------- app instalable ---------- */
+if('serviceWorker' in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+let installEv=null;
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(!standalone)$('#installBtn').hidden=false});
+$('#installBtn').onclick=async()=>{if(!installEv)return;installEv.prompt();try{await installEv.userChoice}catch(_){}installEv=null;$('#installBtn').hidden=true};
+window.addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;toast('¡Listo! Ya tenés Truco en tu pantalla de inicio')});
+if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent))$('#iosHint').hidden=false;
 (function boot(){
   const code=(new URLSearchParams(location.search).get('sala')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   setupStart(code||null);

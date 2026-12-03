@@ -10,6 +10,7 @@ Truco argentino 1v1: contra un bot (todo en el navegador) u **online contra un a
 - Cantar por voz en Chrome o Edge (Web Speech API, español de Argentina).
 - Animaciones de reparto, selección, cartas que vuelan a la mesa y puntaje con fósforos.
 - Tres reversos de mazo (Clásico, Pampa y Noche) como prueba de las skins.
+- Se instala como app (PWA): ícono en el celular, pantalla completa y modo contra el bot sin conexión.
 
 ## Cómo funciona el online
 
@@ -26,6 +27,7 @@ Truco argentino 1v1: contra un bot (todo en el navegador) u **online contra un a
 | `index.html` | El juego: interfaz, modo contra el bot y cliente online. Las imágenes van embebidas. |
 | `api.php` | API de salas: crear, unirse, estado y jugadas. Crea su tabla sola la primera vez. |
 | `lib/truco.php` | Motor de reglas en el servidor (mismas reglas que el modo bot). |
+| `manifest.webmanifest`, `sw.js`, `icons/` | Lo que la hace instalable como app y le permite abrir sin conexión. |
 | `config.sample.php` | Plantilla de configuración de la base de datos. |
 | `tests/rules_test.php` | Tests del motor: casos fijos y miles de partidas al azar (`php tests/rules_test.php`). |
 | `assets/fondo-mesa.webp` | Fondo de la mesa (fuente de la imagen embebida). |
