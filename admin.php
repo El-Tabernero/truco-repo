@@ -130,7 +130,7 @@ if ($action) {
     $i = $id !== '' ? skins_find($list, $id) : null;
     if ($action === 'create') {
         $name = trim(mb_substr((string)($_POST['name'] ?? ''), 0, 30)) ?: 'Mazo nuevo';
-        $skin = ['id' => slug($name), 'name' => $name, 'back' => null, 'faces' => [], 'active' => true, 'created' => time()];
+        $skin = ['id' => slug($name), 'name' => $name, 'back' => null, 'faces' => [], 'active' => empty($_POST['hidden']), 'created' => time()];
         [$ok, $errs] = upload_into($skin);
         if (empty($skin['back'])) { rrmdir(T_SKINS . '/' . $skin['id']); $errs[] = 'El mazo necesita al menos el dorso.'; if ($AJAX) ajax_out(['error' => implode(' ', $errs)]); foreach ($errs as $e) flash($e); back_to(); }
         $list[] = $skin; skins_save($list);
@@ -172,6 +172,7 @@ page('Panel de mazos', function () use ($list) { ?>
       <label>Nombre del mazo<input name="name" maxlength="30" required placeholder="Ej: Filete Dorado"></label>
       <label>Dorso (tapa)<input type="file" name="back" accept="image/png,image/jpeg,image/webp,image/gif" required></label>
       <label>Caras (opcional, podés elegir varias)<input type="file" name="faces[]" accept="image/png,image/jpeg,image/webp,image/gif" multiple></label>
+      <label class="check"><input type="checkbox" name="hidden" value="1"> Crear oculto: solo vos lo ves en el juego (vista previa)</label>
       <button class="primary">Crear mazo</button>
     </form>
   </section>
@@ -182,7 +183,7 @@ page('Panel de mazos', function () use ($list) { ?>
     <div class="skinhead">
       <?php if ($s['back']) echo '<img class="backprev" src="' . $base . h($s['back']) . '" alt="Dorso">'; ?>
       <div>
-        <h2><?= h($s['name']) ?> <span class="pill <?= !empty($s['active']) ? 'on' : 'off' ?>"><?= !empty($s['active']) ? 'Visible' : 'Oculto' ?></span></h2>
+        <h2><?= h($s['name']) ?> <span class="pill <?= !empty($s['active']) ? 'on' : 'off' ?>"><?= !empty($s['active']) ? 'Visible' : 'Oculto · solo vos lo ves' ?></span></h2>
         <p class="muted"><?= $n ?> de 40 caras personalizadas</p>
         <div class="row">
           <form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="do" value="toggle"><input type="hidden" name="id" value="<?= h($s['id']) ?>"><button class="ghost"><?= !empty($s['active']) ? 'Ocultar del juego' : 'Mostrar en el juego' ?></button></form>
@@ -231,6 +232,7 @@ details{margin:8px 0}summary{cursor:pointer;font-weight:800;color:#1f5d3a;paddin
 .slot{aspect-ratio:2/3;border:2px dashed #d8c9a3;border-radius:6px;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;font-weight:800;color:#8a7a5a;overflow:hidden}
 .slot.has{border-style:solid;border-color:#1f5d3a}.slot img{width:100%;height:100%;object-fit:cover}
 .slot form{position:absolute;top:2px;right:2px}.x{padding:0 6px;font-size:14px;line-height:18px;background:rgba(255,255,255,.9);border-color:#b23a3a;color:#b23a3a}
+label.check{flex-direction:row;align-items:center;gap:8px;font-weight:600}label.check input{width:18px;height:18px}
 code{background:#efe6cf;padding:1px 5px;border-radius:5px}
 @media (max-width:640px){.grid{grid-template-columns:repeat(5,1fr)}}
 .progress{font-weight:800;color:#1f5d3a}

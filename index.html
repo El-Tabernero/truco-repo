@@ -1047,13 +1047,13 @@ function applySkin(){
 async function loadSkins(){
   if(location.protocol==='file:')return;
   try{
-    const j=await (await fetch(API+'?a=skins')).json();
+    const j=await (await fetch(API+'?a=skins',{credentials:'same-origin'})).json();
     CUSTOM=j.skins||[];
     const box=$('#skinOpts');
     box.querySelectorAll('.opt.custom').forEach(b=>b.remove());
     for(const k of CUSTOM){
       const b=document.createElement('button');b.type='button';b.className='opt custom';b.dataset.s='u:'+k.id;
-      b.innerHTML='<span class="skinprev img" style="background-image:url(&quot;'+esc(k.back)+'&quot;)"></span>'+esc(k.name);
+      b.innerHTML='<span class="skinprev img" style="background-image:url(&quot;'+esc(k.back)+'&quot;)"></span>'+esc(k.name)+(k.preview?' <small>(vista previa)</small>':'');
       box.appendChild(b);
       for(const f of [k.back,...Object.values(k.faces)]){const im=new Image();im.src=f}
     }

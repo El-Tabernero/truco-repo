@@ -106,8 +106,10 @@ $in = json_decode(file_get_contents('php://input') ?: '[]', true) ?: [];
 try {
     if ($a === 'skins') {
         require_once __DIR__ . '/lib/skins.php';
-        header('Cache-Control: public, max-age=60');
-        out(['skins' => skins_public()]);
+        $preview = false;
+        if (!empty($_COOKIE['truco_admin'])) { session_name('truco_admin'); session_start(['read_and_close' => true]); $preview = !empty($_SESSION['ok']); }
+        header('Cache-Control: ' . ($preview ? 'no-store' : 'public, max-age=60'));
+        out(['skins' => skins_public($preview)]);
     }
     if ($a === 'create') {
         $target = (int)($in['target'] ?? 15) === 30 ? 30 : 15;

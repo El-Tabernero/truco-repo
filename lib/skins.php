@@ -33,14 +33,14 @@ function skins_find(array $list, string $id): ?int {
     foreach ($list as $i => $s) if ($s['id'] === $id) return $i;
     return null;
 }
-/** Lo que ve el juego: solo mazos activos, con URLs relativas versionadas. */
-function skins_public(): array {
+/** Lo que ve el juego: mazos activos. Con $preview (sesión de admin) también los ocultos, marcados. */
+function skins_public(bool $preview = false): array {
     $out = [];
     foreach (skins_load() as $s) {
-        if (empty($s['active']) || empty($s['back'])) continue;
+        if (empty($s['back']) || (empty($s['active']) && !$preview)) continue;
         $faces = [];
         foreach ($s['faces'] ?? [] as $k => $f) $faces[$k] = 'uploads/skins/' . $s['id'] . '/' . $f;
-        $out[] = ['id' => $s['id'], 'name' => $s['name'], 'back' => 'uploads/skins/' . $s['id'] . '/' . $s['back'], 'faces' => $faces];
+        $out[] = ['id' => $s['id'], 'name' => $s['name'], 'back' => 'uploads/skins/' . $s['id'] . '/' . $s['back'], 'faces' => $faces, 'preview' => empty($s['active'])];
     }
     return $out;
 }
