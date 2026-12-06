@@ -50,6 +50,14 @@ for ($g = 0; $g < $games; $g++) {
     if (!$G['over']) { echo "FALLA partida sin terminar\n"; $fails++; }
     if (max($G['scores']) !== $G['target'] || $G['scores'][$G['winner']] !== $G['target']) { echo "FALLA ganador\n"; $fails++; }
 }
+// gesto cosmético: se retransmite como evento y tiene límite de frecuencia
+$G = t_new_game(15); t_new_hand($G);
+t_apply($G, 0, ['type' => 'emote', 'id' => 'nudge']);
+$last = end($G['events']);
+eq($last['type'], 'emote', 'emote tipo'); eq($last['id'], 'nudge', 'emote id');
+$blocked = false;
+try { t_apply($G, 0, ['type' => 'emote', 'id' => 'nudge']); } catch (TrucoError $e) { $blocked = true; }
+eq($blocked, true, 'emote rate limit');
 // vista: no filtra la mano rival
 $G = t_new_game(15); t_new_hand($G);
 $v = t_view($G, 1);

@@ -90,6 +90,7 @@ function t_new_hand(array &$G): void {
         'envido' => ['calls' => [], 'lastCaller' => null, 'done' => false, 'reveal' => null],
         'truco' => ['level' => 1, 'pendingLevel' => null, 'caller' => null, 'lastAccepter' => null],
         'stack' => [], 'over' => false, 'summary' => null, 'ready' => [false, false], 'overAt' => null,
+        'emoteAt' => [0, 0],
     ];
     t_event($G, null, 'hand', ['handNo' => $G['handNo'], 'mano' => $G['mano']]);
 }
@@ -207,6 +208,19 @@ function t_mazo(array &$G, int $p): void {
     t_event($G, $p, 'say', ['text' => 'Me voy al mazo']);
     t_end_hand($G, 1 - $p, $G['S']['truco']['level'], 'mazo:' . $p);
 }
+/**
+ * Gesto cosmético (apurar, golpe de mesa, etc.). El servidor no sabe qué se ve:
+ * solo valida un id corto y lo retransmite como evento. Los clientes deciden el efecto.
+ */
+function t_emote(array &$G, int $p, string $id): void {
+    t_need(t_live($G));
+    $id = preg_replace('/[^a-z0-9-]/', '', strtolower($id));
+    t_need($id !== '' && strlen($id) <= 32, 'Gesto inválido');
+    $now = time();
+    t_need($now - (int)($G['S']['emoteAt'][$p] ?? 0) >= 2, 'Esperá un toque');
+    $G['S']['emoteAt'][$p] = $now;
+    t_event($G, $p, 'emote', ['id' => $id]);
+}
 function t_play_card(array &$G, int $p, int $idx): void {
     t_need(t_live($G) && !t_pending($G) && t_turn($G) === $p && isset($G['S']['hands'][$p][$idx]));
     $S = &$G['S'];
@@ -247,6 +261,7 @@ function t_apply(array &$G, int $p, array $a): void {
         case 'truco': t_call_truco($G, $p); break;
         case 'trucoResp': t_respond_truco($G, $p, !empty($a['yes'])); break;
         case 'mazo': t_mazo($G, $p); break;
+        case 'emote': t_emote($G, $p, (string)($a['id'] ?? '')); break;
         case 'next': t_ready($G, $p); break;
         default: throw new TrucoError('Acción desconocida');
     }

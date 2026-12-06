@@ -44,8 +44,8 @@ function clean_name($s): string {
 function clean_code($s): string { return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)$s)); }
 function new_code(): string { $c = ''; for ($i = 0; $i < 5; $i++) $c .= ROOM_ALPHABET[random_int(0, strlen(ROOM_ALPHABET) - 1)]; return $c; }
 
-function view_for(array $r, int $seat): array {
-    $G = json_decode($r['state'], true);
+function view_for(array $r, int $seat, ?array $G = null): array {
+    if ($G === null) $G = json_decode($r['state'], true);
     $v = t_view($G, $seat);
     $now = time();
     $v['version'] = (int)$r['version'];
@@ -134,9 +134,11 @@ try {
         $r = load_room($code, false);
         if (!$r) fail('Esa sala no existe', 404);
         $seat = seat_of($r, $tok);
+        $since = (int)($_GET['since'] ?? 0);
+        $now = time();
+        $needSeen = $now - (int)$r['seen' . $seat] >= 5;
         $G = json_decode($r['state'], true);
         $needNext = isset($G['S']) && $G['S']['over'] && !$G['over'];
-        $needSeen = time() - (int)$r['seen' . $seat] >= 5;
         if ($needNext || $needSeen) {
             begin();
             $r = load_room($code, true);
@@ -145,10 +147,13 @@ try {
             if (t_maybe_next($G)) { $r['state'] = json_encode($G, JSON_UNESCAPED_UNICODE); $r['version']++; }
             save_room($r); commit();
         }
-        $since = (int)($_GET['since'] ?? 0);
-        $v = view_for($r, $seat);
-        if ($since === (int)$r['version']) out(['same' => true, 'version' => $v['version'], 'oppOnline' => $v['oppOnline']]);
-        out(['view' => $v]);
+        // Fast path: si el cliente ya tiene esta versión, no armamos la vista completa.
+        $oppSeen = (int)($seat === 0 ? $r['seen1'] : $r['seen0']);
+        $oppOnline = $r['tok1'] ? ($now - $oppSeen < STALE_SECONDS) : false;
+        if ($since === (int)$r['version']) {
+            out(['same' => true, 'version' => (int)$r['version'], 'oppOnline' => $oppOnline]);
+        }
+        out(['view' => view_for($r, $seat, $G)]);
     }
 
     if ($a === 'act') {

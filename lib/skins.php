@@ -11,6 +11,8 @@ const T_SKINS = T_UPLOADS . '/skins';
 const CARD_W = 300;
 const CARD_H = 450;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const CARD_THUMB_W = 90;
+const CARD_THUMB_H = 135;
 
 function t_ensure_dirs(): void {
     foreach ([T_DATA, T_UPLOADS, T_SKINS] as $d) if (!is_dir($d)) @mkdir($d, 0755, true);
@@ -40,7 +42,12 @@ function skins_public(bool $preview = false): array {
         if (empty($s['back']) || (empty($s['active']) && !$preview)) continue;
         $faces = [];
         foreach ($s['faces'] ?? [] as $k => $f) $faces[$k] = 'uploads/skins/' . $s['id'] . '/' . $f;
-        $out[] = ['id' => $s['id'], 'name' => $s['name'], 'back' => 'uploads/skins/' . $s['id'] . '/' . $s['back'], 'faces' => $faces, 'preview' => empty($s['active'])];
+        $back = 'uploads/skins/' . $s['id'] . '/' . $s['back'];
+        // Miniatura liviana para el selector; si no existe, se usa el dorso completo.
+        $thumb = !empty($s['thumb']) && is_file(T_SKINS . '/' . $s['id'] . '/' . $s['thumb'])
+            ? 'uploads/skins/' . $s['id'] . '/' . $s['thumb']
+            : $back;
+        $out[] = ['id' => $s['id'], 'name' => $s['name'], 'back' => $back, 'thumb' => $thumb, 'faces' => $faces, 'preview' => empty($s['active'])];
     }
     return $out;
 }
@@ -83,6 +90,27 @@ function save_card_image(array $file, string $dir, string $base) {
     if (!$ok) { $name = preg_replace('/\.webp$/', '.png', $name); $ok = imagepng($dst, $dir . '/' . $name, 6); }
     imagedestroy($src); imagedestroy($dst);
     return $ok ? $name : 'no se pudo guardar';
+}
+/**
+ * Miniatura 2:3 del dorso para el selector de mazos. Devuelve el nombre del archivo o null.
+ * Es independiente del formato: usa WebP si GD lo soporta y, si no, PNG.
+ */
+function make_thumb(string $src, string $dstBase, int $w = CARD_THUMB_W, int $h = CARD_THUMB_H): ?string {
+    $im = @imagecreatefromstring((string)@file_get_contents($src));
+    if (!$im) return null;
+    [$sw, $sh] = [imagesx($im), imagesy($im)];
+    $scale = max($w / $sw, $h / $sh);
+    $cw = (int)round($w / $scale); $ch = (int)round($h / $scale);
+    $sx = (int)max(0, ($sw - $cw) / 2); $sy = (int)max(0, ($sh - $ch) / 2);
+    $dst = imagecreatetruecolor($w, $h);
+    imagealphablending($dst, false); imagesavealpha($dst, true);
+    imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
+    imagecopyresampled($dst, $im, 0, 0, $sx, $sy, $w, $h, $cw, $ch);
+    $webp = function_exists('imagewebp');
+    $file = $dstBase . ($webp ? '.webp' : '.png');
+    $ok = $webp ? imagewebp($dst, $file, 78) : imagepng($dst, $file, 8);
+    imagedestroy($im); imagedestroy($dst);
+    return $ok ? $file : null;
 }
 function rrmdir(string $d): void {
     if (!is_dir($d)) return;
