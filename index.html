@@ -1051,7 +1051,7 @@ function applySkin(){
 async function loadSkins(){
   if(location.protocol==='file:')return;
   try{
-    const j=await (await fetch(API+'?a=skins',{credentials:'same-origin'})).json();
+    const j=await (await fetch(API+'?a=skins&t='+Date.now(),{credentials:'same-origin',cache:'no-store'})).json();
     CUSTOM=j.skins||[];
     const box=$('#skinOpts');
     box.querySelectorAll('.opt.custom').forEach(b=>b.remove());
@@ -1062,7 +1062,7 @@ async function loadSkins(){
       for(const f of [k.back,...Object.values(k.faces)]){const im=new Image();im.src=f}
     }
     applySkin();
-  }catch(_){}
+  }catch(_){setTimeout(loadSkins,4000)} // si falló la red, reintenta
 }
 applySkin();loadSkins();
 $('#targetOpts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;pickT=+b.dataset.t;selOpts($('#targetOpts'),'t',pickT)};

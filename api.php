@@ -74,7 +74,7 @@ try {
         require_once __DIR__ . '/lib/skins.php';
         $preview = false;
         if (!empty($_COOKIE['truco_admin'])) { session_name('truco_admin'); session_start(['read_and_close' => true]); $preview = !empty($_SESSION['ok']); }
-        header('Cache-Control: ' . ($preview ? 'no-store' : 'public, max-age=60'));
+        header('Cache-Control: no-store');
         out(['skins' => skins_public($preview)]);
     }
     if ($a === 'track') {
