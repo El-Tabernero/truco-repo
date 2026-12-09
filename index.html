@@ -1443,6 +1443,7 @@ async function challengeUser(username){
       if($('#friendOv').hidden){clearInterval(CHALLENGE_TIMER);CHALLENGE_TIMER=null;return}
       try{
         const s=await post('challengeStatus',{ptoken:getPToken(),id});
+        if(s.error){clearInterval(CHALLENGE_TIMER);CHALLENGE_TIMER=null;toast(s.error);return}
         if(s.status==='accepted'&&s.room&&s.token){clearInterval(CHALLENGE_TIMER);CHALLENGE_TIMER=null;$('#friendOv').hidden=true;startOnline(s);return}
         if(s.status!=='pending'){clearInterval(CHALLENGE_TIMER);CHALLENGE_TIMER=null;toast(s.status==='declined'?'Tu amigo no quiso el desafío':'El desafío venció');loadInbox()}
       }catch(_){}
@@ -1507,6 +1508,7 @@ async function openMatch(){
     matchBusy=true;
     try{
       const j=await post('match',{ptoken:getPToken(),action:'poll'});
+      if(j.error){matchBusy=false;clearTimeout(MATCH_TIMER);toast(j.error);$('#matchOv').hidden=true;return}
       if(j.status==='matched'&&j.room&&j.token){matchBusy=false;clearTimeout(MATCH_TIMER);$('#matchOv').hidden=true;startOnline(j);return}
       if(j.status==='none')await post('match',{ptoken:getPToken(),action:'join',target:pickT});
     }catch(_){}
