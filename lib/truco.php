@@ -77,6 +77,7 @@ function t_new_game(int $target): array {
     return [
         'target' => $target, 'scores' => [0, 0], 'mano' => random_int(0, 1),
         'over' => false, 'winner' => null, 'handNo' => 0, 'events' => [], 'seq' => 0,
+        'cosm' => [null, null],
     ];
 }
 function t_new_hand(array &$G): void {
@@ -175,16 +176,17 @@ function t_respond_envido(array &$G, int $p, bool $yes): void {
 function t_call_truco(array &$G, int $p): void {
     t_need(t_live($G));
     $S = &$G['S']; $top = t_pending($G); $t = &$S['truco'];
+    $slam = $G['cosm'][$p]['slam'] ?? 'basic';
     if ($top && $top['type'] === 'truco') {
         t_need($top['to'] === $p && $t['pendingLevel'] < 4);
         $t['level'] = $t['pendingLevel']; $t['lastAccepter'] = $p; $t['pendingLevel'] = $t['level'] + 1; $t['caller'] = $p;
         $S['stack'][count($S['stack']) - 1]['to'] = 1 - $p;
-        t_event($G, $p, 'say', ['text' => '¡Quiero ' . mb_strtolower(TRUCO_NAMES[$t['pendingLevel']]) . '!', 'shake' => true]);
+        t_event($G, $p, 'say', ['text' => '¡Quiero ' . mb_strtolower(TRUCO_NAMES[$t['pendingLevel']]) . '!', 'shake' => true, 'slam' => $slam]);
     } else {
         t_need(t_can_call_truco($G, $p));
         $t['pendingLevel'] = $t['level'] + 1; $t['caller'] = $p;
         $S['stack'][] = ['type' => 'truco', 'to' => 1 - $p];
-        t_event($G, $p, 'say', ['text' => '¡' . TRUCO_NAMES[$t['pendingLevel']] . '!', 'shake' => true]);
+        t_event($G, $p, 'say', ['text' => '¡' . TRUCO_NAMES[$t['pendingLevel']] . '!', 'shake' => true, 'slam' => $slam]);
     }
 }
 function t_respond_truco(array &$G, int $p, bool $yes): void {
@@ -215,6 +217,7 @@ function t_mazo(array &$G, int $p): void {
 function t_emote(array &$G, int $p, string $id): void {
     t_need(t_live($G));
     $id = preg_replace('/[^a-z0-9-]/', '', strtolower($id));
+    $id = $G['cosm'][$p]['emote'] ?? $id;
     t_need($id !== '' && strlen($id) <= 32, 'Gesto inválido');
     $now = time();
     t_need($now - (int)($G['S']['emoteAt'][$p] ?? 0) >= 2, 'Esperá un toque');

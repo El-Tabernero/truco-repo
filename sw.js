@@ -1,6 +1,6 @@
 // Service worker: la app abre rápido y sin conexión se puede jugar contra el bot.
 // La página se busca primero en la red (para recibir actualizaciones) y la API nunca se guarda en caché.
-const CACHE = 'truco-v7';
+const CACHE = 'truco-v8';
 const IMG_CACHE = 'truco-img-v1';
 const IMG_MAX = 80; // tope de imágenes de mazos en caché (se van borrando las más viejas)
 const SHELL = [
