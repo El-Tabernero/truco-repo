@@ -367,6 +367,7 @@ details{padding:4px 12px;font-size:12px}
   <div class="tools">
     <button class="mic" id="mic" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span id="micTxt">Cantar por voz</span></button>
     <button class="mic" id="nudge" type="button" hidden>Apurar al rival</button>
+    <button class="mic" id="leaveBtn" type="button" hidden>Salir</button>
   </div>
   <div class="heard" id="heard"></div>
   <details><summary>Historial de la partida</summary><ol id="log" reversed></ol></details>
@@ -525,7 +526,7 @@ function newGame(target){
   track('bot_start');track(skinMetric());
   G={target,scores:[0,0],mano:rnd(2)===0?BOT:HUMAN,over:false,winner:null};
   lastScores=[null,null];lastTrucoLevel=1;
-  logItems=[];newHand();
+  logItems=[];$('#leaveBtn').hidden=false;newHand();
 }
 function newHand(){
   G.mano=1-G.mano;
@@ -885,9 +886,10 @@ function showGameOver(){
   render();
   setTimeout(()=>{
     const won=G.winner===HUMAN;
-    $('#handBox').innerHTML='<h1>'+(won?'¡Ganaste!':'Ganó '+esc(riv()))+'</h1><p>Vos '+G.scores[0]+' · '+esc(ON?NAMES[1]:'Bot')+' '+G.scores[1]+'</p><p>'+esc(Riv())+' tenía:</p><div class="mini">'+(S.orig[1]||[]).map(c=>cardHTML(c,1)).join('')+'</div><button class="go" id="againBtn" type="button">Jugar otra</button>';
+    const why=S&&S.summary?S.summary.why:'';
+    $('#handBox').innerHTML='<h1>'+(won?'¡Ganaste!':'Ganó '+esc(riv()))+'</h1><p>Vos '+G.scores[0]+' · '+esc(ON?NAMES[1]:'Bot')+' '+G.scores[1]+'</p>'+(why?'<p>'+esc(why)+'</p>':'')+'<p>'+esc(Riv())+' tenía:</p><div class="mini">'+(S.orig[1]||[]).map(c=>cardHTML(c,1)).join('')+'</div><button class="go" id="againBtn" type="button">Jugar otra</button>';
     $('#handOv').hidden=false;
-    $('#againBtn').onclick=()=>{leaveOnline();$('#handOv').hidden=true;$('#start').hidden=false};
+    $('#againBtn').onclick=()=>{leaveOnline()};
   },700);
 }
 
@@ -1043,6 +1045,11 @@ $('#nudge').onclick=()=>{
   if(ON)sendP({type:'emote',id:'nudge'});
   else FX.play('emote',{id:'nudge',by:HUMAN});
 };
+$('#leaveBtn').onclick=()=>{
+  const msg=ON?'¿Abandonar la partida? El rival gana.':'¿Volver al menú?';
+  if(!confirm(msg))return;
+  abandonGame();
+};
 
 /* ---------- online ---------- */
 const API='api.php';
@@ -1050,6 +1057,7 @@ function whyText(sm){
   const w=sm.why||{},me=sm.w===HUMAN;
   if(w.k==='nq')return (me?NAMES[1]+' no quiso':'No quisiste')+' el '+TRUCO_NAMES[w.lvl].toLowerCase();
   if(w.k==='mazo')return w.p===HUMAN?'Te fuiste al mazo':NAMES[1]+' se fue al mazo';
+  if(w.k==='abandon')return w.p===HUMAN?'Abandonaste la partida':NAMES[1]+' abandonó la partida';
   return me?'Ganaste las bazas':NAMES[1]+' ganó las bazas';
 }
 async function post(a,body){
@@ -1122,7 +1130,7 @@ function applyView(v){
     else if(e.type==='joined')toast(NAMES[1]+' entró a la sala');
   }
   if(G.over){
-    $('#nudge').hidden=true;
+    $('#nudge').hidden=true;$('#leaveBtn').hidden=true;
     if(!ON.profileRefreshed){ON.profileRefreshed=true;setTimeout(()=>refreshProfile(true),900)}
     if(first||evs.some(e=>e.type==='gameover'))showGameOverOnline();
     return;
@@ -1156,15 +1164,27 @@ function startOnline(j){
   try{history.replaceState(null,'','?sala='+j.room)}catch(_){}
   ON={room:j.room,token:j.token,version:0,seq:0,handNo:0,first:true,oppOnline:true,profileRefreshed:false};
   logItems=[];lastScores=[null,null];lastTrucoLevel=1;S=null;
-  $('#start').hidden=true;$('#handOv').hidden=true;$('#nudge').hidden=false;
+  $('#start').hidden=true;$('#handOv').hidden=true;$('#nudge').hidden=false;$('#leaveBtn').hidden=false;
   applyView(j.view);
   ON.timer=setTimeout(poll,1000);
 }
 function leaveOnline(){
-  if(!ON)return;
-  clearTimeout(ON.timer);ON=null;VIEW_COSM=null;NAMES=['Vos','El bot'];$('#nm1').textContent='Bot';$('#nudge').hidden=true;
+  clearTimeout(botTimer);botTimer=null;
+  if(ON){clearTimeout(ON.timer);ON=null}
+  VIEW_COSM=null;S=null;G=null;logItems=[];sel=-1;
+  NAMES=['Vos','El bot'];$('#nm1').textContent='Bot';$('#nudge').hidden=true;$('#leaveBtn').hidden=true;
   try{history.replaceState(null,'',location.pathname)}catch(_){}
+  $('#handOv').hidden=true;
   setupStart(null);
+  $('#start').hidden=false;
+}
+function quitGame(){leaveOnline();}
+async function abandonGame(){
+  if(!ON){quitGame();return}
+  const me=ON;
+  try{await post('act',{room:me.room,token:me.token,action:{type:'abandon'}})}catch(_){}
+  quitGame();
+  setTimeout(()=>refreshProfile(true),600);
 }
 async function createRoom(){
   const b=$('#createBtn');b.disabled=true;

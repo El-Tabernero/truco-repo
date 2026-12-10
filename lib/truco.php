@@ -211,6 +211,21 @@ function t_mazo(array &$G, int $p): void {
     t_end_hand($G, 1 - $p, $G['S']['truco']['level'], 'mazo:' . $p);
 }
 /**
+ * Abandono de la partida completa: el rival gana y se registra el resultado.
+ * Se permite en cualquier momento mientras la partida no haya terminado.
+ */
+function t_abandon(array &$G, int $p): void {
+    t_need(isset($G['S']) && !$G['over'], 'La partida ya terminó');
+    $S = &$G['S'];
+    $S['stack'] = [];
+    $S['over'] = true;
+    $S['summary'] = ['w' => 1 - $p, 'pts' => 0, 'why' => 'abandon:' . $p];
+    $G['over'] = true;
+    $G['winner'] = 1 - $p;
+    t_event($G, $p, 'say', ['text' => 'Abandonó la partida']);
+    t_event($G, $p, 'gameover', ['winner' => 1 - $p]);
+}
+/**
  * Gesto cosmético (apurar, golpe de mesa, etc.). El servidor no sabe qué se ve:
  * solo valida un id corto y lo retransmite como evento. Los clientes deciden el efecto.
  */
@@ -264,6 +279,7 @@ function t_apply(array &$G, int $p, array $a): void {
         case 'truco': t_call_truco($G, $p); break;
         case 'trucoResp': t_respond_truco($G, $p, !empty($a['yes'])); break;
         case 'mazo': t_mazo($G, $p); break;
+        case 'abandon': t_abandon($G, $p); break;
         case 'emote': t_emote($G, $p, (string)($a['id'] ?? '')); break;
         case 'next': t_ready($G, $p); break;
         default: throw new TrucoError('Acción desconocida');
@@ -319,5 +335,6 @@ function t_view(array $G, int $me): array {
 function t_why(string $why, callable $rot): array {
     if (str_starts_with($why, 'nq:')) return ['k' => 'nq', 'lvl' => (int)substr($why, 3)];
     if (str_starts_with($why, 'mazo:')) return ['k' => 'mazo', 'p' => $rot((int)substr($why, 5))];
+    if (str_starts_with($why, 'abandon:')) return ['k' => 'abandon', 'p' => $rot((int)substr($why, 8))];
     return ['k' => $why];
 }

@@ -58,6 +58,13 @@ eq($last['type'], 'emote', 'emote tipo'); eq($last['id'], 'nudge', 'emote id');
 $blocked = false;
 try { t_apply($G, 0, ['type' => 'emote', 'id' => 'nudge']); } catch (TrucoError $e) { $blocked = true; }
 eq($blocked, true, 'emote rate limit');
+// abandono de partida completa
+$G = t_new_game(15); t_new_hand($G);
+t_apply($G, 0, ['type' => 'abandon']);
+eq($G['over'], true, 'abandon over'); eq($G['winner'], 1, 'abandon winner'); eq($G['S']['summary']['why'], 'abandon:0', 'abandon why');
+$blocked = false;
+try { t_apply($G, 1, ['type' => 'abandon']); } catch (TrucoError $e) { $blocked = true; }
+eq($blocked, true, 'abandon despues de terminar');
 // vista: no filtra la mano rival
 $G = t_new_game(15); t_new_hand($G);
 $v = t_view($G, 1);
