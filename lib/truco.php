@@ -77,6 +77,7 @@ function t_new_game(int $target): array {
     return [
         'target' => $target, 'scores' => [0, 0], 'mano' => random_int(0, 1),
         'over' => false, 'winner' => null, 'handNo' => 0, 'events' => [], 'seq' => 0,
+        'cosm' => [null, null],
     ];
 }
 function t_new_hand(array &$G): void {
@@ -90,6 +91,7 @@ function t_new_hand(array &$G): void {
         'envido' => ['calls' => [], 'lastCaller' => null, 'done' => false, 'reveal' => null],
         'truco' => ['level' => 1, 'pendingLevel' => null, 'caller' => null, 'lastAccepter' => null],
         'stack' => [], 'over' => false, 'summary' => null, 'ready' => [false, false], 'overAt' => null,
+        'emoteAt' => [0, 0],
     ];
     t_event($G, null, 'hand', ['handNo' => $G['handNo'], 'mano' => $G['mano']]);
 }
@@ -174,16 +176,17 @@ function t_respond_envido(array &$G, int $p, bool $yes): void {
 function t_call_truco(array &$G, int $p): void {
     t_need(t_live($G));
     $S = &$G['S']; $top = t_pending($G); $t = &$S['truco'];
+    $slam = $G['cosm'][$p]['slam'] ?? 'basic';
     if ($top && $top['type'] === 'truco') {
         t_need($top['to'] === $p && $t['pendingLevel'] < 4);
         $t['level'] = $t['pendingLevel']; $t['lastAccepter'] = $p; $t['pendingLevel'] = $t['level'] + 1; $t['caller'] = $p;
         $S['stack'][count($S['stack']) - 1]['to'] = 1 - $p;
-        t_event($G, $p, 'say', ['text' => '¡Quiero ' . mb_strtolower(TRUCO_NAMES[$t['pendingLevel']]) . '!', 'shake' => true]);
+        t_event($G, $p, 'say', ['text' => '¡Quiero ' . mb_strtolower(TRUCO_NAMES[$t['pendingLevel']]) . '!', 'shake' => true, 'slam' => $slam]);
     } else {
         t_need(t_can_call_truco($G, $p));
         $t['pendingLevel'] = $t['level'] + 1; $t['caller'] = $p;
         $S['stack'][] = ['type' => 'truco', 'to' => 1 - $p];
-        t_event($G, $p, 'say', ['text' => '¡' . TRUCO_NAMES[$t['pendingLevel']] . '!', 'shake' => true]);
+        t_event($G, $p, 'say', ['text' => '¡' . TRUCO_NAMES[$t['pendingLevel']] . '!', 'shake' => true, 'slam' => $slam]);
     }
 }
 function t_respond_truco(array &$G, int $p, bool $yes): void {
@@ -206,6 +209,35 @@ function t_mazo(array &$G, int $p): void {
     t_need(t_turn($G) === $p);
     t_event($G, $p, 'say', ['text' => 'Me voy al mazo']);
     t_end_hand($G, 1 - $p, $G['S']['truco']['level'], 'mazo:' . $p);
+}
+/**
+ * Abandono de la partida completa: el rival gana y se registra el resultado.
+ * Se permite en cualquier momento mientras la partida no haya terminado.
+ */
+function t_abandon(array &$G, int $p): void {
+    t_need(isset($G['S']) && !$G['over'], 'La partida ya terminó');
+    $S = &$G['S'];
+    $S['stack'] = [];
+    $S['over'] = true;
+    $S['summary'] = ['w' => 1 - $p, 'pts' => 0, 'why' => 'abandon:' . $p];
+    $G['over'] = true;
+    $G['winner'] = 1 - $p;
+    t_event($G, $p, 'say', ['text' => 'Abandonó la partida']);
+    t_event($G, $p, 'gameover', ['winner' => 1 - $p]);
+}
+/**
+ * Gesto cosmético (apurar, golpe de mesa, etc.). El servidor no sabe qué se ve:
+ * solo valida un id corto y lo retransmite como evento. Los clientes deciden el efecto.
+ */
+function t_emote(array &$G, int $p, string $id): void {
+    t_need(t_live($G));
+    $id = preg_replace('/[^a-z0-9-]/', '', strtolower($id));
+    $id = $G['cosm'][$p]['emote'] ?? $id;
+    t_need($id !== '' && strlen($id) <= 32, 'Gesto inválido');
+    $now = time();
+    t_need($now - (int)($G['S']['emoteAt'][$p] ?? 0) >= 2, 'Esperá un toque');
+    $G['S']['emoteAt'][$p] = $now;
+    t_event($G, $p, 'emote', ['id' => $id]);
 }
 function t_play_card(array &$G, int $p, int $idx): void {
     t_need(t_live($G) && !t_pending($G) && t_turn($G) === $p && isset($G['S']['hands'][$p][$idx]));
@@ -247,6 +279,8 @@ function t_apply(array &$G, int $p, array $a): void {
         case 'truco': t_call_truco($G, $p); break;
         case 'trucoResp': t_respond_truco($G, $p, !empty($a['yes'])); break;
         case 'mazo': t_mazo($G, $p); break;
+        case 'abandon': t_abandon($G, $p); break;
+        case 'emote': t_emote($G, $p, (string)($a['id'] ?? '')); break;
         case 'next': t_ready($G, $p); break;
         default: throw new TrucoError('Acción desconocida');
     }
@@ -301,5 +335,6 @@ function t_view(array $G, int $me): array {
 function t_why(string $why, callable $rot): array {
     if (str_starts_with($why, 'nq:')) return ['k' => 'nq', 'lvl' => (int)substr($why, 3)];
     if (str_starts_with($why, 'mazo:')) return ['k' => 'mazo', 'p' => $rot((int)substr($why, 5))];
+    if (str_starts_with($why, 'abandon:')) return ['k' => 'abandon', 'p' => $rot((int)substr($why, 8))];
     return ['k' => $why];
 }

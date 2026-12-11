@@ -46,6 +46,12 @@ function upload_into(array &$skin): array {
         if (str_ends_with($r, '.webp') || str_ends_with($r, '.png')) {
             if (!empty($skin['back'])) @unlink($dir . '/' . $skin['back']);
             $skin['back'] = $r; $ok++;
+            // Miniatura para el selector del juego (90x135): el dorso completo no se descarga al inicio.
+            $t = make_thumb($dir . '/' . $r, $dir . '/thumb-' . pathinfo($r, PATHINFO_FILENAME));
+            if ($t) {
+                if (!empty($skin['thumb'])) @unlink($dir . '/' . $skin['thumb']);
+                $skin['thumb'] = basename($t);
+            }
         } else $errs[] = 'Dorso: ' . $r;
     }
     if (!empty($_FILES['faces'])) {
@@ -130,7 +136,7 @@ if ($action) {
     $i = $id !== '' ? skins_find($list, $id) : null;
     if ($action === 'create') {
         $name = trim(mb_substr((string)($_POST['name'] ?? ''), 0, 30)) ?: 'Mazo nuevo';
-        $skin = ['id' => slug($name), 'name' => $name, 'back' => null, 'faces' => [], 'active' => empty($_POST['hidden']), 'created' => time()];
+        $skin = ['id' => slug($name), 'name' => $name, 'back' => null, 'thumb' => null, 'faces' => [], 'active' => empty($_POST['hidden']), 'created' => time()];
         [$ok, $errs] = upload_into($skin);
         if (empty($skin['back'])) { rrmdir(T_SKINS . '/' . $skin['id']); $errs[] = 'El mazo necesita al menos el dorso.'; if ($AJAX) ajax_out(['error' => implode(' ', $errs)]); foreach ($errs as $e) flash($e); back_to(); }
         $list[] = $skin; skins_save($list);
